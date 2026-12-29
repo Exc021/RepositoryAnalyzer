@@ -35,13 +35,16 @@ Der RepositoryAnalyzer läuft als lokaler MCP-Server (stdio, kein HTTP-Port). Pi
            "--solution", "D:\\MeineCodebasis\\MeineSolution.sln",
            "--database", "D:\\RepositoryIndex\\MeineSolution.db"
          ],
-         "exposure": "direct"
+         "exposure": "direct",
+         "description": "Semantischer C#-Index: Definitionen, Verwendungen, Aufrufer, Abhängigkeiten. Vor grep verwenden."
        }
      }
    }
    ```
 
    - Die Datenbank muss noch nicht existieren. Pro Solution eine eigene Datei verwenden.
+   - `exposure` nicht weglassen: Ohne `direct` bekommt das Modell die Werkzeuge nicht direkt angezeigt.
+   - `description` erscheint im Systemprompt und hilft dem Modell bei der Auswahl.
    - Nicht `dotnet run` eintragen: Build-Ausgaben auf stdout stören das MCP-Protokoll.
    - Optional: `"--batch-size", "500"` (1 bis 10.000).
 
@@ -62,17 +65,44 @@ Der RepositoryAnalyzer läuft als lokaler MCP-Server (stdio, kein HTTP-Port). Pi
 
 Alle Argumente und Grenzen der Werkzeuge stehen in der [README](README.md).
 
-## Hinweise für die Agent-Anweisungen von Pi
+## Anweisungen für Pi (`AGENTS.md`)
 
-Diese Punkte kannst du in die Anweisungen des Arbeitsprojekts übernehmen:
+Pi kennt die Werkzeuge nach der Einrichtung, aber nicht, wann es sie statt `grep` verwenden soll. Dafür den folgenden Block in die `AGENTS.md` des Arbeitsprojekts übernehmen, also dort, wo auch `.pi/mcp.json` liegt:
 
-- Suche Definitionen mit `search_symbols`, bevor du ganze Dateien liest.
-- Achte auf Projekt und Target Framework: Überladungen und Targets haben eigene IDs.
-- Übernimm IDs aus Antworten, setze sie nie selbst zusammen.
-- Gib die Snapshot-ID bei Folgeabfragen mit. Wechselt der Snapshot, beginne die Suche neu.
-- Verfolge lokale Funktionen und Lambdas über `targetId`. Aufrufe in Lambdas erscheinen nicht bei der äußeren Methode.
-- Rate bei virtuellen, externen oder unaufgelösten Zielen keine Implementierung.
-- `completed_with_issues` bedeutet: neuer Index vorhanden, aber mit Diagnosen. `failed` bedeutet: kein neuer Index bestätigt.
+```markdown
+## Code-Navigation mit dem RepositoryAnalyzer
+
+Für C#-Code stehen die Werkzeuge `mcp__repository_analyzer__*` bereit.
+
+**Zuerst verwenden für:**
+- Klasse, Interface oder Methode finden: `search_symbols`, dann `get_definition`
+- Verwendungen finden: `find_references`
+- Vor jeder Änderung an einer Signatur: `get_callers` und `find_references`
+- Ablauf einer Methode verstehen: `get_callees`
+- Projektabhängigkeiten: `get_dependencies`
+- Code lesen: `read_source` mit kleinem Ausschnitt statt ganzer Dateien
+
+**grep/Dateisuche verwenden für:**
+- Properties, Felder, Strings, Kommentare, Konfiguration, Razor, SQL
+- Code, der seit der letzten Indexierung geändert wurde
+- wenn der Index nichts findet
+
+**Regeln:**
+- Zu Beginn einer Aufgabe einmal `get_index_status` prüfen.
+- `completed_with_issues`: neuer Index vorhanden, aber mit Diagnosen. `failed`: kein neuer Index bestätigt.
+- Nur nach einfachen Namen suchen, z. B. `GetUserById` oder `name:User*`. Keine Punkte, Klammern oder `<>`.
+- IDs nur aus Antworten übernehmen, nie erfinden. Überladungen und Target Frameworks haben eigene IDs.
+- Snapshot-ID bei Folgeabfragen mitgeben. Wechselt der Snapshot, die Suche neu beginnen.
+- Aufrufe in Lambdas fehlen bei `get_callees`; dort den Code lesen.
+- Bei virtuellen, externen oder unaufgelösten Zielen keine Implementierung raten.
+- `reindex_repository` nur auf ausdrücklichen Wunsch starten.
+```
+
+- **Globale `AGENTS.md`:** nur mit dem Zusatz „falls die Werkzeuge verfügbar sind“ verwenden, sonst sucht Pi sie auch in Projekten ohne Index.
+- **`APPEND_SYSTEM.md`:** wird dafür nicht benötigt. Eine projektbezogene Version ersetzt die globale, statt sie zu ergänzen.
+- **Subagents mit fester Werkzeugliste:** die Namen dort eintragen, z. B. `mcp__repository_analyzer__search_symbols`. `reindex_repository` besser weglassen.
+- **Anderer Servername in `.pi/mcp.json`:** Das Präfix `mcp__repository_analyzer__` ändert sich entsprechend.
+- **Testen:** Pi neu starten und fragen „Wer ruft die Methode X auf?“. Erwartet werden `search_symbols` und danach `get_callers`.
 
 ## Häufige Probleme
 
@@ -87,22 +117,7 @@ Diese Punkte kannst du in die Anweisungen des Arbeitsprojekts übernehmen:
 | Zeilennummern passen nicht | Neu indexieren, `read_source` liest immer die aktuelle Datei |
 | Job endet mit `failed` | `job.error` in `get_index_status` lesen; der bisherige Index bleibt nutzbar |
 
-## Projektstand und Regeln für die Weiterentwicklung
-
-Zusammengefasst aus der bisherigen `AGENTS.md` und den Arbeitsprotokollen.
-
-**Ziel:** C#-Codebasen mit rund 1,5 Mio. Zeilen lokal erschließen, damit Pi mit einem lokalen Modell gezielt Kontext abruft. Kein Cloud-Dienst nötig.
-
-**Roadmap**
-
-- Erledigt: Phase 1 (Solution laden, Diagnosen), Phase 2 (Index in SQLite/FTS5), Phase 3 (Anbindung an Pi)
-- Phase 4: 10–20 historische Bugs mit und ohne Index vergleichen (Trefferquote, Tokens, Laufzeit)
-- Phase 5: lokales Embedding-Modell, Vektorsuche mit Volltext und Graph kombinieren
-- Phase 6: nächtlicher Knowledge Builder mit Modul- und Architekturbeschreibungen, inkrementelle Aktualisierung
-- Bewusst übersprungen: Aktualitätsprüfung über Git-Commit oder Datei-Hashes
-- Offen: Lauf und Messung an der echten Ziel-Solution
-
-**Regeln**
+## Regeln
 
 - Analysierte Quelldateien nie verändern, keine Quelltexte an externe Dienste senden.
 - Keine projektspezifischen Annahmen und keine festen Pfade im Code.
