@@ -1,8 +1,7 @@
 {
   "profiles": {
     "RepositoryAnalyzer": {
-      "commandName": "Project",
-      "commandLineArgs": "\"C:\\Users\\MJedr\\source\\repos\\rsql4net\\RSql4Net.sln\""
+      "commandName": "Project"
     }
   }
 }
