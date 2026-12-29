@@ -142,17 +142,17 @@ public sealed class RepositoryQueries(McpOptions options)
     }
 
     // Both directions start from the target indexes; an OR across the two joins would scan all edges.
-    internal const string InheritanceFilter = """
+    private const string InheritanceFilter = """
         e.id IN (SELECT id FROM inheritance WHERE source_target_id IN (SELECT id FROM symbol_targets WHERE symbol_id=$id)
             UNION SELECT id FROM inheritance WHERE target_id IN (SELECT id FROM symbol_targets WHERE symbol_id=$id))
         """;
-    internal static string CallFilter(bool outgoing)
+    private static string CallFilter(bool outgoing)
     {
         var side = outgoing ? "s" : "t";
         return $"($symbol IS NOT NULL AND {side}.symbol_id=$symbol) OR ($target IS NOT NULL AND {side}.id=$target)";
     }
 
-    internal static string EdgeSql(string table, string sourceColumn, string filter)
+    private static string EdgeSql(string table, string sourceColumn, string filter)
     {
         var kind = table == "symbol_references" ? "'Reference'" : "e.kind";
         var extra = table == "calls" ? "e.dispatch,e.is_implicit" : "NULL,NULL";

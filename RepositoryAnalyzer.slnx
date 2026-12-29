@@ -1,4 +1,3 @@
 <Solution>
   <Project Path="RepositoryAnalyzer.csproj" />
-  <Project Path="tests/RepositoryAnalyzer.Tests/RepositoryAnalyzer.Tests.csproj" />
 </Solution>

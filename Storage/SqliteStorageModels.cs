@@ -1,5 +1,3 @@
-using RepositoryAnalyzer.Models;
-
 namespace RepositoryAnalyzer.Storage;
 
 public sealed record SqliteWriteOptions
@@ -16,5 +14,3 @@ public sealed record SqliteWriteProgress(string Table, int RowsInBatch, long Tot
 public sealed record SqliteWriteResult(string DatabasePath, long RowsWritten, int BatchesWritten, TimeSpan Elapsed, long PeakWorkingSetBytes);
 public sealed record StoredIndexMetadata(string SolutionPath, string SourceRoot, DateTimeOffset CreatedAtUtc,
     TimeSpan AnalysisElapsed, long PeakWorkingSetBytes, bool HasCompletenessIssues);
-public sealed record StoredSymbol(string Id, string ProjectId, string Name, string QualifiedName, string Signature,
-    IndexedSymbolKind Kind, string Namespace, string? DocumentationId);

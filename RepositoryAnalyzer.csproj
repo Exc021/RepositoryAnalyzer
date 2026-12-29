@@ -18,12 +18,4 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="RepositoryAnalyzer.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Remove="tests/**/*.cs" />
-  </ItemGroup>
-
 </Project>

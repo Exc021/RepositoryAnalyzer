@@ -1,6 +1,6 @@
 # RepositoryAnalyzer
 
-Eine eigenständige Anleitung zu Merkmalen, Einrichtung und allen neun MCP-Werkzeugen steht in [RepositoryAnalyzer-MCP.md](RepositoryAnalyzer-MCP.md).
+Die Schritte zur Einrichtung in Pi stehen in [RepositoryAnalyzer-MCP.md](RepositoryAnalyzer-MCP.md).
 
 Lokales .NET-10-Konsolentool zur semantischen Analyse vertrauenswürdiger C#-Solutions. Es lädt die Solution, gibt Compilerdiagnostik aus und erfasst Definitionen, Projektabhängigkeiten, Symbolreferenzen sowie Aufruf-, Vererbungs- und Implementierungsbeziehungen. Der Index wird optional als SQLite-Snapshot mit FTS5 gespeichert. Ein lokaler MCP-Server stellt Pi sieben Abfragewerkzeuge sowie Neuindexierung und Statusabfrage bereit. Embeddings sind noch nicht integriert.
 
@@ -12,7 +12,7 @@ dotnet run --no-build --no-launch-profile -- "<solution-path>"
 dotnet run --no-build --no-launch-profile -- "<solution-path>" --database "<index-path.db>" --batch-size 500
 ```
 
-`--no-launch-profile` verhindert die Verwendung des vorhandenen lokalen Demo-Profils. Der Produktivcode enthält keinen vorgegebenen Solution-Pfad. Für die analysierte Solution müssen SDKs, Referenzpakete und gegebenenfalls bereits wiederhergestellte Abhängigkeiten vorhanden sein. MSBuild-Auswertung kann Projektlogik ausführen und Build-Artefakte erzeugen; nur vertrauenswürdige Solutions verwenden. Der Analyzer schreibt keine analysierten Quelldateien und verwendet keine KI-/Cloud-Dienste.
+`--no-launch-profile` verhindert die Verwendung eines lokalen Startprofils. Der Produktivcode enthält keinen vorgegebenen Solution-Pfad. Für die analysierte Solution müssen SDKs, Referenzpakete und gegebenenfalls bereits wiederhergestellte Abhängigkeiten vorhanden sein. MSBuild-Auswertung kann Projektlogik ausführen und Build-Artefakte erzeugen; nur vertrauenswürdige Solutions verwenden. Der Analyzer schreibt keine analysierten Quelldateien und verwendet keine KI-/Cloud-Dienste.
 
 Ohne `--database` bleibt es bei der bisherigen Analyseausgabe. Mit `--database` wird der Snapshot nach der Analyse und der projektübergreifenden Verknüpfung gespeichert; fehlende Ausgabeverzeichnisse werden angelegt. `--batch-size` ist optional (Standard 500, zulässig 1 bis 10.000) und erfordert `--database`. Jede Datenbank enthält einen aktuellen Snapshot; erneutes Speichern ersetzt dessen Daten atomar. Die Ausgabedatei darf keine analysierte Solution-, Projekt- oder Quelldatei sein.
 
@@ -92,10 +92,9 @@ Der Reader öffnet Datenbanken mit `Mode=ReadOnly` und überprüft Schema und Be
 ```csharp
 var reader = new SqliteIndexReader();
 var metadata = reader.ReadMetadata(databasePath);
-var results = reader.SearchSymbols(databasePath, "name:Run*", limit: 20, projectId: null);
 ```
 
-Vor der Verwendung von Ergebnissen sollte `metadata.HasCompletenessIssues` berücksichtigt werden. Abfragen sind parametriert; `query` ist ein FTS5-Ausdruck, kein SQL. Ungültige FTS5-Syntax liefert einen Fehler. Die Ergebnisgrenze liegt zwischen 1 und 1.000. Externe Zielbeschreibungen sind keine Definitionen und werden nicht zusätzlich im Definitionen-FTS erfasst.
+Vor der Verwendung von Ergebnissen sollte `metadata.HasCompletenessIssues` berücksichtigt werden. Die Symbolsuche läuft über das MCP-Werkzeug `search_symbols`. Abfragen sind parametriert; `query` ist ein FTS5-Ausdruck, kein SQL. Ungültige FTS5-Syntax liefert einen Fehler. Externe Zielbeschreibungen sind keine Definitionen und werden nicht zusätzlich im Definitionen-FTS erfasst.
 
 `SqliteWriteOptions.Progress` wird synchron nach jeder Datenbatch vor dem Commit aufgerufen; Exceptions aus diesem Callback brechen die Transaktion ab. Abbruch wird zwischen Zeilen und vor dem Commit geprüft. Einzelne synchrone SQLite-Befehle, etwa der FTS5-Neuaufbau, laufen bis zur nächsten Abbruchprüfung. Die CLI berichtet normalisierte Datenzeilen, Batchanzahl, Schreibzeit bis zum Commit und den maximalen Prozess-Arbeitssatz nach dem Commit. Die zuvor ausgegebenen und gespeicherten Analyse-Messwerte beziehen sich auf den Stand vor der Speicherung.
 
@@ -111,17 +110,9 @@ Die Datenbank muss noch nicht existieren: `get_index_status` meldet dann einen f
 
 Der Server verwendet das offizielle [MCP-.NET-SDK](https://github.com/modelcontextprotocol/csharp-sdk) 2.5.0 mit stdio, ohne HTTP-Port. Auf stdout stehen ausschließlich MCP-Nachrichten. Logs und Diagnosen laufen über stderr. Die Modell-/llama.cpp-Konfiguration von Pi wird nicht verändert. Bei reinen Abfragen wird keine Compilation erstellt und MSBuild nicht registriert.
 
-Für die Registrierung im jeweiligen Pi-Arbeitsverzeichnis gibt es [Register-PiRepository.ps1](scripts/Register-PiRepository.ps1):
+Der Server wird in der `.pi/mcp.json` des jeweiligen Pi-Arbeitsverzeichnisses eingetragen. Eine Vorlage und alle Schritte stehen in [RepositoryAnalyzer-MCP.md](RepositoryAnalyzer-MCP.md). `dotnet` muss im PATH verfügbar sein. Keine Registrierung über `dotnet run` mit Build-Ausgabe auf stdout verwenden.
 
-```powershell
-# Im Arbeitsverzeichnis ausführen, in dem Pi verwendet wird.
-& "<analyzer-directory>\scripts\Register-PiRepository.ps1" -SolutionPath "<absolute-solution-path>" -DatabasePath "<absolute-index-path.db>"
-pi mcp list
-```
-
-Das Skript schreibt über `pi mcp add --local` einen benannten Eintrag in die dortige `.pi/mcp.json`. Andere Einträge bleiben erhalten; ein gleichnamiger Eintrag wird aktualisiert. Standard ist die gebaute Debug-DLL; mit `-AnalyzerDll` kann eine veröffentlichte DLL angegeben werden. `dotnet` muss im PATH verfügbar sein. Keine Registrierung über `dotnet run` mit Build-Ausgabe auf stdout verwenden.
-
-Die Einstellung `exposure=direct` macht die neun Werkzeuge direkt für das Modell sichtbar. Pi lädt Projektkonfiguration erst nach seinem regulären Project-Trust-Schritt; nach Änderungen kann in einer bestehenden Sitzung `/reload` nötig sein. Diese Einstellungen entsprechen der [Pi-MCP-Dokumentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md). Eine [JSON-Vorlage](examples/pi/mcp.example.json) und [Agent-Hinweise](examples/pi/repository-tools.md) liegen bei.
+Die Einstellung `exposure=direct` macht die neun Werkzeuge direkt für das Modell sichtbar. Pi lädt Projektkonfiguration erst nach seinem regulären Project-Trust-Schritt; nach Änderungen kann in einer bestehenden Sitzung `/reload` nötig sein. Diese Einstellungen entsprechen der [Pi-MCP-Dokumentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md). Hinweise für die Agent-Anweisungen enthält die Pi-Anleitung.
 
 | Werkzeug | Wichtigste Argumente | Ergebnis |
 | --- | --- | --- |
@@ -158,21 +149,3 @@ Wiederholte Starts während eines Jobs liefern dieselbe Job-ID. Eine offene `.re
 Die Entscheidung benutzt den strukturierten Abschlussbericht und verifiziert den gespeicherten Erstellzeitpunkt. Exitcode 1 allein reicht ausdrücklich nicht zur Klassifikation. Schreibfehler und Ladefehler erhalten den vorherigen Snapshot. Jobzustände sind auf die Serversitzung beschränkt; der SQLite-Snapshot bleibt dauerhaft gespeichert. Beim regulären Serverende erhält ein laufender Worker ein Abbruchsignal. Nach zehn Sekunden kann der Server den Prozessbaum beenden. Ein unvermitteltes Ende des Elternprozesses schließt außerdem die Worker-Steuerpipe.
 
 Es gibt keinen automatischen Neuindexierungsstart und keine Git-/Hash-Aktualitätserkennung. Empfohlener Ablauf: Status prüfen, Symbole suchen, Definition und gezielten Quelltext lesen; nach relevanten Änderungen ausdrücklich neu indexieren, dann den Jobstatus prüfen und neue Snapshot-IDs verwenden.
-
-## Tests
-
-Die Tests sind ein ausführbares Konsolenprogramm mit Fehler-Exitcode, ohne zusätzliches Testframework. Sie werden ausdrücklich über `dotnet run` ausgeführt; `dotnet test` führt diesen Test-Harness nicht aus.
-
-```powershell
-dotnet build
-dotnet run --project tests/RepositoryAnalyzer.Tests --no-build --no-launch-profile
-dotnet restore tests/Fixtures/Fixture.slnx
-dotnet restore tests/Fixtures/Graph/Graph.slnx
-dotnet restore tests/Fixtures/Broken/Broken.slnx
-dotnet restore tests/Fixtures/Encoding/Encoding.slnx
-dotnet run --project tests/RepositoryAnalyzer.Tests --no-build --no-launch-profile -- --integration
-```
-
-Die 49 Tests ohne MSBuild-Integration verwenden `AdhocWorkspace`, direkte Roslyn-Compilations und echte lokale SQLite-Dateien. Zusätzlich zur Analyse-/Speicherprüfung decken sie die Abfragewerkzeuge, partielle Deklarationen, Snapshot-Wechsel, lexikalische Caller, begrenzte Katalog-Quellzugriffe, Fehler, Konfiguration und Status ab. Die Review-Regressionen prüfen doppelte ungültige Signaturen, Primary Constructors, exakte Referenzzahlen einschließlich generischer/Extension-Ziele, erhaltene Bindungsfehler, Quelltextkodierungen und atomare Schema-Migration. `--integration` ergänzt sieben Tests: zwei Multi-Target-Tests, einen tatsächlichen MCP-Client/Server-Handshake mit allen neun Werkzeugen, separate Worker-Prozesse für erfolgreiche, unvollständige und fehlgeschlagene Neuindexierungen sowie ein SDK-Projekt mit `CodePage=1252`. Die Fixture-Datei `Encoding/Encoded.cs.txt` ist absichtlich Windows-1252 ohne BOM und wird explizit als Compile-Element eingebunden. Schreibfehler nach FTS5-Neuaufbau werden von erfolgreich gespeicherten Compilerfehlern unterschieden. Die absichtlich fehlerhafte Fixture `Broken` wird wiederhergestellt, aber nicht mit der normalen Analyzer-Solution gebaut. Für die Tests werden .NET-8-/10-Referenzpakete benötigt. In eingeschränkten Sandboxes können Named Pipes und Kindprozesse blockiert sein; diese Integrationstests benötigen dann eine entsprechend freigegebene Ausführungsumgebung.
-
-Testinhalte und ausgeführte Validierung stehen in den Arbeitsprotokollen für [Definitionen](docs/phase-2.1-2.2.md), [Beziehungen](docs/phase-2-relationships.md), [SQLite](docs/phase-2-sqlite.md), [Pi/MCP](docs/phase-3-pi.md) und [Review-Korrekturen](docs/review-fixes.md).

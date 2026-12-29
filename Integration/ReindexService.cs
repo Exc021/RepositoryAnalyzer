@@ -46,13 +46,6 @@ public sealed class ReindexService(McpOptions options) : IDisposable
         }
     }
 
-    public async Task WaitForCompletionAsync(CancellationToken cancellationToken = default)
-    {
-        Task? task;
-        lock (gate) task = running;
-        if (task is not null) await task.WaitAsync(cancellationToken);
-    }
-
     private async Task RunAsync(FileStream lease)
     {
         using (lease)

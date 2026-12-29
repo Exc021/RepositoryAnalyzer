@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
-using RepositoryAnalyzer.Models;
 
 namespace RepositoryAnalyzer.Storage;
 
@@ -24,33 +23,6 @@ public sealed class SqliteIndexReader
         return new StoredIndexMetadata(reader.GetString(0), reader.GetString(1),
             DateTimeOffset.ParseExact(reader.GetString(2), "O", CultureInfo.InvariantCulture),
             TimeSpan.FromTicks(reader.GetInt64(3)), reader.GetInt64(4), reader.GetBoolean(5));
-    }
-
-    public IReadOnlyList<StoredSymbol> SearchSymbols(string databasePath, string query, int limit = 20, string? projectId = null)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(query);
-        if (limit is < 1 or > 1000) throw new ArgumentOutOfRangeException(nameof(limit));
-        using var connection = Open(databasePath);
-        using var transaction = connection.BeginTransaction(deferred: true);
-        Validate(connection, transaction);
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = """
-            SELECT s.id,s.project_id,s.name,s.qualified_name,s.signature,s.kind,s.namespace,s.documentation_id
-            FROM symbol_fts JOIN symbols AS s ON s.rowid=symbol_fts.rowid
-            WHERE symbol_fts MATCH $query AND ($project IS NULL OR s.project_id=$project)
-            ORDER BY bm25(symbol_fts,5.0,2.0,1.0,0.5,0.5),s.qualified_name,s.id LIMIT $limit;
-            """;
-        command.Parameters.AddWithValue("$query", query);
-        command.Parameters.AddWithValue("$project", (object?)projectId ?? DBNull.Value);
-        command.Parameters.AddWithValue("$limit", limit);
-        using var reader = command.ExecuteReader();
-        var results = new List<StoredSymbol>();
-        while (reader.Read())
-            results.Add(new StoredSymbol(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
-                reader.GetString(4), Enum.Parse<IndexedSymbolKind>(reader.GetString(5)), reader.GetString(6),
-                reader.IsDBNull(7) ? null : reader.GetString(7)));
-        return results;
     }
 
     internal static SqliteConnection Open(string path)
