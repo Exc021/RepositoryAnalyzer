@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "repository-analyzer": {
+      "command": "dotnet",
+      "args": [
+        "<absolute-path-to-RepositoryAnalyzer.dll>",
+        "serve",
+        "--solution", "<absolute-solution-path>",
+        "--database", "<absolute-index-path.db>"
+      ],
+      "exposure": "direct",
+      "description": "Local C# definitions, references, calls, dependencies, source excerpts and explicit reindexing."
+    }
+  }
+}

@@ -1,0 +1,57 @@
+# Build-Ausgaben
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+*.binlog
+
+# Lokale Laufartefakte, Protokolle und Validierungsdaten
+/artifacts/
+[Ll]ogs/
+*.log
+
+# SQLite-Indizes samt Nebendateien
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.reindex.lock
+
+# Visual Studio, Rider, VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# Tests, Coverage und Profiling
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+BenchmarkDotNet.Artifacts/
+
+# NuGet-Pakete
+*.nupkg
+*.snupkg
+
+# Lokale Pi-Konfiguration (enthält absolute Pfade)
+.pi/
+
+# Lokale Einstellungen und Geheimnisse
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
+
+# Hinweis: *.g.cs bewusst nicht ignorieren, die Test-Fixture Excluded.g.cs wird benötigt.
